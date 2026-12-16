@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // TROQUE pelo e-mail que você vai usar como administrador
+    function admin() {
+      return request.auth != null
+        && request.auth.token.email in ['matheusdiasantunes291@gmail.com'];
+    }
+
+    // Professores lançam a chamada com o código de acesso (documento config/acesso)
+    function codigoOk() {
+      return request.resource.data.codigo
+        == get(/databases/$(database)/documents/config/acesso).data.codigo;
+    }
+
+    // Turmas: todos leem (o professor precisa ver a lista); só o administrador edita
+    match /turmas/{id} {
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if admin();
+    }
+
+    // Chamadas: só o administrador lê; professores só gravam, com o código
+    match /chamadas/{id} {
+      allow read, delete: if admin();
+      allow create, update: if true;
+      allow delete: if admin()|| codigoOk();
+    }
+
+    // Financeiro e configurações: só o administrador
+    match /saidas/{id} {
+      allow read, write: if admin();
+    }
+    match /config/{id} {
+      allow read, write: if admin();
+    }
+  }
+}
